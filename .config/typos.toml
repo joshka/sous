@@ -1,0 +1,8 @@
+# Configuration for https://github.com/crate-ci/typos
+
+[files]
+extend-exclude = ["target", "work", "tmp", "cache", "reports/*.json"]
+
+[default.extend-words]
+# The ratatui TUI library and its org, audited by sous.
+ratatui = "ratatui"

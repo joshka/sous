@@ -1,0 +1,6 @@
+/target
+/cache
+.rumdl_cache
+# Findings about other repos: generated output and research notes stay local.
+/reports/
+/research/

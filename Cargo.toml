@@ -1,0 +1,57 @@
+[package]
+name = "sous"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A mise en place for Rust projects: prep, understand, and audit them"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive"] }
+fs-err = "3.3"
+glob = "0.3"
+macro_rules_attribute = "0.2"
+regex = "1.13"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+strum = { version = "0.28", features = ["derive"] }
+toml = "1.2"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+let_underscore_drop = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.rustdoc]
+private_intra_doc_links = "warn"
+unescaped_backticks = "warn"
+
+# Each lint below backs a rule in docs/conventions/. `just ci` runs clippy with -D warnings.
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Suppress with #[expect(lint, reason = "...")], never #[allow].
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Short functions that read as the algorithm (threshold in clippy.toml).
+cognitive_complexity = "warn"
+# foo.rs with foo/, never mod.rs.
+mod_module_files = "warn"
+# Private items get docs too.
+missing_docs_in_private_items = "warn"
+# No unwrap outside tests; errors keep their cause.
+unwrap_used = "warn"
+get_unwrap = "warn"
+map_err_ignore = "warn"
+let_underscore_must_use = "warn"
+# Adding an enum variant must reach every match on it.
+wildcard_enum_match_arm = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Fact structs are plain records of observations.
+struct_excessive_bools = "allow"
+struct_field_names = "allow"

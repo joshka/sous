@@ -1,0 +1,6 @@
+# Central audit opt-outs for repos sous can't (or shouldn't) write to.
+# Keyed by GitHub `owner/name`; values are `check-id = "reason"`.
+# Repos can also carry their own `.config/sous.toml` with an `[allow]` table.
+#
+# ["ratatui/ratatui"]
+# "tools.config-dir" = "upstream layout"
