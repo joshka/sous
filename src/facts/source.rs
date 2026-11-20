@@ -1,9 +1,11 @@
-//! t source-text facts: regex over each crate's `src/` and committed Markdown, no parsing.
+//! Light source-text facts: regex over each crate's `src/` and committed Markdown, no parsing.
 //!
 //! Regex instead of `syn` on purpose: repos are read from git objects without building them, the
-//! counts only need to be roughly right to show a trend across repos, and a pattern that is
-//! occasionally fooled by a string literal is cheaper than a parser that rejects code from newer
-//! or older editions.
+//! counts only need to be roughly right to show a trend across repos, and a pattern is cheaper
+//! than a parser that rejects code from newer or older editions. Comments and literal contents
+//! are blanked first ([`mask`]), so patterns inside strings and docs don't count as code.
+
+mod mask;
 
 use std::sync::LazyLock;
 
@@ -84,18 +86,28 @@ pub fn code(tree: &Tree, crates: &[Crate]) -> Code {
     };
     count_module_style(&mut c, tree, &rs);
     for (path, text) in tree.read_many(&rs) {
-        let is_lib = lib_dirs.iter().any(|d| path.starts_with(d.as_str()))
-            && !path.ends_with("/main.rs")
-            && !path.contains("/bin/");
-        // Ignore test modules for the "in library code" counts.
-        let code = text.split("#[cfg(test)]").next().unwrap_or(&text);
-        count_unsafe_and_suppressions(&mut c, &text);
-        scan_items(&mut c, &path, &text, code);
-        if is_lib {
+        let masked = mask::mask(&text);
+        let code = non_test(&masked);
+        c.safety_comments += SAFETY.find_iter(&text).count();
+        count_unsafe_and_suppressions(&mut c, &masked);
+        scan_items(&mut c, &path, &masked, code);
+        if is_lib_file(&lib_dirs, &path) {
             scan_lib_code(&mut c, &path, code);
         }
     }
     c
+}
+
+/// The part of a file before its first `#[cfg(test)]`, for the "in library code" counts.
+fn non_test(text: &str) -> &str {
+    text.split("#[cfg(test)]").next().unwrap_or(text)
+}
+
+/// Whether `path` is library code: under a library crate's `src/`, but not a binary target.
+fn is_lib_file(lib_dirs: &[String], path: &str) -> bool {
+    lib_dirs.iter().any(|d| path.starts_with(d.as_str()))
+        && !path.ends_with("/main.rs")
+        && !path.contains("/bin/")
 }
 
 /// `.rs` files under any crate's `src/`.
@@ -119,11 +131,11 @@ fn count_module_style(c: &mut Code, tree: &Tree, rs: &[&str]) {
     }
 }
 
-/// Counts that cover the whole file, tests included.
+/// Counts that cover the whole (masked) file, tests included. `// SAFETY:` comments are counted
+/// by the caller on the unmasked text, since masking blanks comments.
 fn count_unsafe_and_suppressions(c: &mut Code, text: &str) {
     c.unsafe_count += UNSAFE.find_iter(text).count();
     c.unsafe_blocks += UNSAFE_BLOCK.find_iter(text).count();
-    c.safety_comments += SAFETY.find_iter(text).count();
     c.allow_attrs += ALLOW.find_iter(text).count();
     c.expect_attrs += EXPECT.find_iter(text).count();
     c.suppressions_without_reason += SUPPRESS_LINE
