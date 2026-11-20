@@ -10,6 +10,8 @@ use std::process::{Child, Command, Stdio};
 
 use anyhow::{Context, Result, bail};
 
+mod jj;
+
 /// Runs a command and returns trimmed stdout, or `None` if it failed.
 pub fn sh(program: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(program).args(args).output().ok()?;
@@ -39,8 +41,11 @@ pub struct Tree {
     /// The git object store (`.git`, or jj's backing git dir).
     git_dir: PathBuf,
 
-    /// The resolved ref, e.g. `origin/main`.
+    /// How reports name the commit read, e.g. `origin/main` or `@`.
     pub git_ref: String,
+
+    /// The commit (or ref) that git commands read from.
+    commit: String,
 
     /// Every file path at the ref.
     files: BTreeSet<String>,
@@ -50,24 +55,61 @@ pub struct Tree {
 }
 
 impl Tree {
-    /// Opens `<remote>/main`, falling back to `master`, `HEAD`, then local `HEAD`.
+    /// Opens the remote's default branch: jj's `trunk()` in jj repos, otherwise `<remote>/main`,
+    /// falling back to `master`, `HEAD`, then local `HEAD`.
     pub fn open(path: &Path, remote: &str) -> Result<Self> {
+        let mut tree = Self::empty(path)?;
+        if let Some(resolved) = jj::is_jj(path).then(|| jj::trunk(path, remote)).flatten() {
+            tree.git_ref = resolved.name;
+            tree.commit = resolved.commit;
+        } else {
+            tree.git_ref = tree.resolve_ref(remote).context("no usable ref")?;
+            tree.commit.clone_from(&tree.git_ref);
+        }
+        tree.list_files();
+        Ok(tree)
+    }
+
+    /// Opens an explicit revision: a jj revset such as `@` in jj repos, a git rev otherwise.
+    pub fn open_at(path: &Path, rev: &str) -> Result<Self> {
+        let mut tree = Self::empty(path)?;
+        let resolved = if jj::is_jj(path) {
+            jj::revision(path, rev)
+        } else {
+            tree.git(&["rev-parse", "--verify", &format!("{rev}^{{commit}}")])
+        };
+        tree.commit = resolved.context(format!("no revision {rev}"))?;
+        rev.clone_into(&mut tree.git_ref);
+        tree.list_files();
+        Ok(tree)
+    }
+
+    /// A tree over the git store at `path` with no commit chosen yet.
+    fn empty(path: &Path) -> Result<Self> {
         let Some(git_dir) = git_dir(path) else {
             bail!("no git store in {}", path.display());
         };
-        let mut tree = Self {
+        Ok(Self {
             git_dir,
             git_ref: String::new(),
+            commit: String::new(),
             files: BTreeSet::new(),
             dirs: BTreeSet::new(),
-        };
-        tree.git_ref = tree.resolve_ref(remote).context("no usable ref")?;
-        let listing = tree
-            .git(&["ls-tree", "-r", "--name-only", &tree.git_ref])
+        })
+    }
+
+    /// Lists the chosen commit's files and the directories that hold them.
+    fn list_files(&mut self) {
+        let listing = self
+            .git(&["ls-tree", "-r", "--name-only", &self.commit])
             .unwrap_or_default();
-        tree.files = listing.lines().map(str::to_owned).collect();
-        tree.dirs = parent_dirs(&tree.files);
-        Ok(tree)
+        self.files = listing.lines().map(str::to_owned).collect();
+        self.dirs = parent_dirs(&self.files);
+    }
+
+    /// The commit (or ref) git commands should read.
+    pub fn commit(&self) -> &str {
+        &self.commit
     }
 
     /// The first of the fallback refs that names a commit.
@@ -108,7 +150,7 @@ impl Tree {
         if !self.is_file(path) {
             return None;
         }
-        self.git(&["show", &format!("{}:{path}", self.git_ref)])
+        self.git(&["show", &format!("{}:{path}", self.commit)])
     }
 
     /// Returns the first of `names` that exists as a file.
@@ -156,7 +198,7 @@ impl Tree {
         let mut stdin = child.stdin.take().expect("piped stdin");
         let lines: Vec<String> = paths
             .iter()
-            .map(|p| format!("{}:{p}\n", self.git_ref))
+            .map(|p| format!("{}:{p}\n", self.commit))
             .collect();
         let input = lines.concat();
         // Write on another thread so a full stdout pipe can't deadlock us.
@@ -185,7 +227,7 @@ impl Tree {
 
     /// Committer date (`YYYY-MM-DD`) of the ref.
     pub fn last_commit(&self) -> String {
-        self.git(&["log", "-1", "--format=%cs", &self.git_ref])
+        self.git(&["log", "-1", "--format=%cs", &self.commit])
             .unwrap_or_default()
     }
 }

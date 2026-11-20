@@ -88,7 +88,10 @@ pub struct Facts {
 
 /// Collects all facts for one target.
 pub fn collect(target: &Target, home: &Path) -> anyhow::Result<Facts> {
-    let tree = Tree::open(&target.path, &target.remote)?;
+    let tree = match &target.rev {
+        Some(rev) => Tree::open_at(&target.path, rev)?,
+        None => Tree::open(&target.path, &target.remote)?,
+    };
     let ci = ci::ci(&tree, home);
     let crates = crates::crates(&tree);
     Ok(Facts {

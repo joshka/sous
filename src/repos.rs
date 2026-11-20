@@ -24,6 +24,9 @@ pub struct Target {
 
     /// Remote whose default branch is read.
     pub remote: String,
+
+    /// An explicit revision to read instead of the default branch (`@` in a jj repo).
+    pub rev: Option<String>,
 }
 
 /// One entry of `gh repo list --json name,primaryLanguage`.
@@ -63,14 +66,21 @@ pub fn refresh(cache: &Path, home: &Path) -> Result<Vec<Target>> {
             path: checkout.path,
             slug,
             remote: checkout.remote,
+            rev: None,
         })
         .collect();
+    write_cache(cache, &targets)?;
+    Ok(targets)
+}
+
+/// Writes `cache/owned.tsv`: path, slug and remote, one repo per line.
+fn write_cache(cache: &Path, targets: &[Target]) -> Result<()> {
     let lines: Vec<String> = targets
         .iter()
         .map(|t| format!("{}\t{}\t{}\n", t.path.display(), t.slug, t.remote))
         .collect();
     fs_err::write(cache.join("owned.tsv"), lines.concat())?;
-    Ok(targets)
+    Ok(())
 }
 
 /// Lowercased `owner/name` slugs of `owner`'s non-archived, non-fork Rust repos.
@@ -164,7 +174,7 @@ fn owned_checkout(dir: &Path, owned: &BTreeSet<String>) -> Option<(String, Check
         return None;
     }
     let date = tree
-        .git(&["log", "-1", "--format=%cI", &tree.git_ref])
+        .git(&["log", "-1", "--format=%cI", tree.commit()])
         .unwrap_or_default();
     let path = dir.to_owned();
     Some((slug, Checkout { date, path, remote }))
@@ -187,6 +197,7 @@ pub fn load(cache: &Path) -> Result<Vec<Target>> {
                 path: f.next()?.into(),
                 slug: f.next()?.to_owned(),
                 remote: f.next().unwrap_or("origin").to_owned(),
+                rev: None,
             })
         })
         .collect())

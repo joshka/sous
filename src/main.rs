@@ -66,6 +66,11 @@ struct Select {
     #[arg(long, default_value = "origin")]
     remote: String,
 
+    /// Revision to read instead of the default branch, for explicit paths. In a jj repo `@` is the
+    /// working copy, uncommitted edits included.
+    #[arg(long, requires = "paths")]
+    rev: Option<String>,
+
     /// Include repos whose last commit is before this date (default excludes stale ones).
     #[arg(long, default_value = "2025-06-01")]
     since: String,
@@ -163,6 +168,7 @@ impl Sous {
                     path: p.canonicalize().with_context(|| p.display().to_string())?,
                     slug: String::new(),
                     remote: select.remote.clone(),
+                    rev: select.rev.clone(),
                 })
             })
             .collect()
