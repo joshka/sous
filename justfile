@@ -32,8 +32,12 @@ typos:
 lint-md:
     rumdl check .
 
+# Audit sous with its own checks, uncommitted work included; fails on any FAIL.
+self-audit:
+    cargo run --quiet --locked -- audit --rev @ .
+
 # Run every check.
-ci: fmt-check clippy test docs deny machete typos lint-md
+ci: fmt-check clippy test docs deny machete typos lint-md self-audit
 
 # Refresh the repo list, then scan and audit every repo.
 audit-all:

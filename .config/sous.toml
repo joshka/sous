@@ -1,0 +1,3 @@
+# Opt-outs for `sous audit` on sous itself: check id = "reason".
+[allow]
+"ci.present" = "local-only for now; `just ci` is the gate"

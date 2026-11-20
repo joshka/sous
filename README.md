@@ -17,10 +17,15 @@ cargo run --release -- checks   # list check ids
 
 ## How repos are read
 
-Read-only. Each repo is read at `<remote>/main` (falling back to `master`, `HEAD`) straight from the
-git object store, so jj workspaces (`work/*`, `workspaces/*`), detached heads, and dirty working
-copies don't matter. Non-colocated jj repos are read via `.jj/repo/store/git`. sous never fetches;
-run `jj git fetch` first if you want fresh results.
+Read-only. Each repo is read at its remote default branch straight from the git object store, so jj
+workspaces (`work/*`, `workspaces/*`), detached heads, and dirty working copies don't matter. In jj
+repos the branch is jj's `trunk()`; in git repos it is `<remote>/main`, falling back to `master`,
+then `HEAD`. Non-colocated jj repos are read via `.jj/repo/store/git`. sous never fetches; run
+`jj git fetch` first if you want fresh results.
+
+`--rev` reads another revision of an explicit path. In a jj repo, `sous audit --rev @ .` audits the
+working copy, uncommitted edits included; `just self-audit` runs that on sous itself, and `just ci`
+includes it.
 
 Discovery: `gh repo list joshka --source --no-archived --language Rust` plus Rust repos in the
 `ratatui` org, matched against any remote of every directory in `~/local` and `~`. When several
