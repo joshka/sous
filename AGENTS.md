@@ -27,3 +27,9 @@ Read the convention that applies to the task:
   reason. Keep this file as the map.
 - Local, machine-specific instructions may live in an ignored `AGENTS.override.md`. Read it if it
   exists.
+
+## GitHub Actions
+
+- GitHub Actions are locked in `.github/workflows/actions.lock`. After changing any `uses:`, run
+  `gh actions-lock` and commit both files. See `docs/github-actions.md`. Never edit or delete the
+  lockfile by hand.
