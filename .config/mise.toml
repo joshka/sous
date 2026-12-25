@@ -6,8 +6,8 @@ rust = [
   { version = "stable", components = "clippy,rustfmt" },
   { version = "nightly", components = "rustfmt" },
 ]
-"aqua:EmbarkStudios/cargo-deny" = "0.21"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 "aqua:casey/just" = "1.59"
-"aqua:crate-ci/typos" = "1.52"
-"aqua:rvben/rumdl" = "0.3"
+"aqua:crate-ci/typos" = "1.53.0"
+"aqua:rvben/rumdl" = "0.4.2"
 "github:bnjbvr/cargo-machete" = "0.10"
