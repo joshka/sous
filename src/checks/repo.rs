@@ -30,13 +30,18 @@ use crate::facts::Facts;
 #[apply(check!)]
 #[id = "deps.dependabot-strategy"]
 pub(super) fn deps_dependabot_strategy(f: &Facts) -> (Status, String) {
-    match (&f.hygiene.deps_bot, f.ci.dependabot_strategy.as_deref()) {
-        (None, _) => skip("no dependabot"),
-        (_, Some("increase-if-necessary" | "lockfile-only")) => pass(),
-        (_, s) => warn(format!(
+    match (
+        f.hygiene.deps_bot.as_deref(),
+        f.ci.dependabot_strategy.as_deref(),
+    ) {
+        (Some(d), Some("increase-if-necessary" | "lockfile-only")) if d.contains("dependabot") => {
+            pass()
+        }
+        (Some(d), s) if d.contains("dependabot") => warn(format!(
             "versioning-strategy {}",
             s.unwrap_or("unset (auto)")
         )),
+        _ => skip("no dependabot"),
     }
 }
 
